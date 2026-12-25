@@ -12,6 +12,7 @@
   button:disabled{opacity:.4}
   input{display:none}
   nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  footer{font:13px system-ui;color:#f4dcc0;opacity:.8}
 </style>
 </head>
 <body>
@@ -23,6 +24,7 @@
   <button id="video" disabled>Save video</button>
   <button id="png" disabled>Save image</button>
 </nav>
+<footer>Made By - @iamghostuncle</footer>
 <script>
 // 1. The words. Add your own, or her/his name.
 const PHRASES = ["I love you","Te amo","Je t'aime","Ich liebe dich","Ti amo","Я тебя люблю",
@@ -30,6 +32,7 @@ const PHRASES = ["I love you","Te amo","Je t'aime","Ich liebe dich","Ti amo","Я
 "Σ' αγαπώ","Eu te amo","Ik hou van je","Jag älskar dig","Kocham cię","Aloha au iā ʻoe","Mahal kita",
 "Nakupenda","Anh yêu em","ฉันรักคุณ","אני אוהב אותך","நான் உன்னை காதலிக்கிறேன்",
 "Aku cinta kamu","Miluji tě","Szeretlek","Ngiyakuthanda","Es tevi mīlu"];
+const CREDIT = "Made By - @iamghostuncle";
 
 const W = 1080, H = 1350, SIZE = 11, LINE = 12, DURATION = 14000;
 const canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
@@ -89,6 +92,22 @@ function draw(t) {
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#0b0810";
   ctx.fillRect(0, 0, W, H);
+  drawCredit();
+}
+
+// Credit in the bottom-right corner (included in saved image and video).
+function drawCredit() {
+  ctx.save();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.font = "600 28px system-ui, sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  const w = ctx.measureText(CREDIT).width;
+  ctx.fillStyle = "rgba(11,8,16,.7)";
+  ctx.fillRect(W - w - 56, H - 76, w + 32, 52);
+  ctx.fillStyle = "#f4dcc0";
+  ctx.fillText(CREDIT, W - 40, H - 50);
+  ctx.restore();
 }
 
 function play(done) {
