@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One love, every language</title>
+<style>
+  body{margin:0;background:#0b0810;color:#fff;font-family:Georgia,serif;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px}
+  h1{font-style:italic;font-weight:400;font-size:22px;margin:4px}
+  canvas{width:min(94vw,56vh);aspect-ratio:4/5;background:#0b0810;border-radius:8px}
+  label,button{font:15px system-ui;background:#f4dcc0;color:#222;border:0;border-radius:99px;padding:10px 18px;cursor:pointer}
+  button:disabled{opacity:.4}
+  input{display:none}
+  nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+</style>
+</head>
+<body>
+<h1>one love, every language</h1>
+<canvas id="c" width="1080" height="1350"></canvas>
+<nav>
+  <label>Choose photo<input id="file" type="file" accept="image/*"></label>
+  <button id="replay" disabled>Replay</button>
+  <button id="video" disabled>Save video</button>
+  <button id="png" disabled>Save image</button>
+</nav>
+<script>
+// 1. The words. Add your own, or her/his name.
+const PHRASES = ["I love you","Te amo","Je t'aime","Ich liebe dich","Ti amo","Я тебя люблю",
+"मैं तुमसे प्यार करता हूँ","আমি তোমায় ভালোবাসি","我爱你","愛してる","사랑해","أحبك","Seni seviyorum",
+"Σ' αγαπώ","Eu te amo","Ik hou van je","Jag älskar dig","Kocham cię","Aloha au iā ʻoe","Mahal kita",
+"Nakupenda","Anh yêu em","ฉันรักคุณ","אני אוהב אותך","நான் உன்னை காதலிக்கிறேன்",
+"Aku cinta kamu","Miluji tě","Szeretlek","Ngiyakuthanda","Es tevi mīlu"];
+
+const W = 1080, H = 1350, SIZE = 11, LINE = 12, DURATION = 14000;
+const canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+const font = `bold ${SIZE}px system-ui, sans-serif`;
+
+// 2. Lay out rows of phrases that fill the whole picture.
+ctx.font = font;
+const words = [];
+let n = 0;
+for (let y = LINE; y < H + LINE; y += LINE) {
+  let x = -((y * 7) % 90);
+  while (x < W) {
+    const text = PHRASES[(n * 7 + (n / PHRASES.length | 0)) % PHRASES.length];
+    const w = ctx.measureText(text).width;
+    words.push({text, x, y, w});
+    x += w + 4; n++;
+  }
+}
+// The zoom starts on the phrase nearest the middle.
+const first = words.reduce((a, b) =>
+  Math.hypot(b.x + b.w/2 - W/2, b.y - H/2) < Math.hypot(a.x + a.w/2 - W/2, a.y - H/2) ? b : a);
+
+const photo = document.createElement("canvas");
+photo.width = W; photo.height = H;
+let raf, recorder;
+
+// 3. Draw one frame: t = 0 (close up) to 1 (whole portrait).
+function draw(t) {
+  const e = t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+  const startZoom = W * .85 / first.w;
+  const z = Math.pow(startZoom, 1 - e);                     // smooth exponential zoom out
+  const k = (z - 1) / (startZoom - 1);                      // camera drifts back to centre
+  const cx = W/2 + (first.x + first.w/2 - W/2) * k;
+  const cy = H/2 + (first.y - SIZE/3 - H/2) * k;
+
+  ctx.globalCompositeOperation = "source-over";
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W/2, H/2); ctx.scale(z, z); ctx.translate(-cx, -cy);
+  ctx.font = font; ctx.fillStyle = "#fff";
+  const hw = W/2/z, hh = H/2/z;
+  for (const p of words)
+    if (p.x < cx + hw && p.x + p.w > cx - hw && p.y > cy - hh && p.y - LINE < cy + hh)
+      ctx.fillText(p.text, p.x, p.y);
+  // The trick: paint the photo ONLY where there is text.
+  ctx.globalCompositeOperation = "source-in";
+  ctx.drawImage(photo, 0, 0);
+  ctx.restore();
+  // Soft pink-white at the start, fading to the real photo colours.
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.fillStyle = `rgba(255,225,235,${Math.pow(1 - e, .6)})`;
+  ctx.fillRect(0, 0, W, H);
+  // Faint photo behind, so the face is clear; then the background.
+  ctx.globalCompositeOperation = "destination-over";
+  ctx.globalAlpha = .3 * Math.pow(e, 6);
+  ctx.drawImage(photo, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#0b0810";
+  ctx.fillRect(0, 0, W, H);
+}
+
+function play(done) {
+  cancelAnimationFrame(raf);
+  let start;
+  (function frame(now) {
+    start ??= now;
+    const t = now ? Math.min((now - start) / DURATION, 1) : 0;
+    draw(t);
+    if (t < 1) raf = requestAnimationFrame(frame);
+    else done && setTimeout(done, 1500);
+  })(performance.now());
+}
+
+// 4. Load your photo (it stays on your device).
+file.onchange = () => {
+  const img = new Image();
+  img.onload = () => {
+    const s = Math.max(W / img.width, H / img.height);
+    const p = photo.getContext("2d");
+    p.filter = "brightness(1.15) contrast(1.2) saturate(1.1)";
+    p.fillStyle = "#000"; p.fillRect(0, 0, W, H);
+    p.drawImage(img, (W - img.width*s)/2, (H - img.height*s)/2, img.width*s, img.height*s);
+    URL.revokeObjectURL(img.src);
+    replay.disabled = png.disabled = false;
+    video.disabled = !(window.MediaRecorder && canvas.captureStream);
+    play();
+  };
+  img.src = URL.createObjectURL(file.files[0]);
+};
+
+function save(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+}
+replay.onclick = () => play();
+png.onclick = () => { cancelAnimationFrame(raf); draw(1); canvas.toBlob(b => save(b, "love-portrait.png")); };
+video.onclick = () => {
+  const type = MediaRecorder.isTypeSupported("video/mp4") ? "video/mp4" : "video/webm";
+  const chunks = [];
+  recorder = new MediaRecorder(canvas.captureStream(30), {mimeType: type, videoBitsPerSecond: 8e6});
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.onstop = () => {
+    save(new Blob(chunks, {type}), "love-portrait." + type.split("/")[1]);
+    video.disabled = replay.disabled = png.disabled = false;
+    file.disabled = false;
+  };
+  video.disabled = replay.disabled = png.disabled = file.disabled = true;
+  draw(0); recorder.start();
+  play(() => recorder.stop());
+};
+</script>
+</body>
+</html>
