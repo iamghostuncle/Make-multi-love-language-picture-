@@ -1,405 +1,176 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#111111">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<title>Snake Game</title>
-<link rel="manifest" href="manifest.json">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One love, every language</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    background: #111;
-    color: #fff;
-    font-family: Arial, Helvetica, sans-serif;
-    min-height: 100vh;
-    overflow: hidden;
-    touch-action: manipulation;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-  body {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 8px;
-    gap: 8px;
-  }
-  h1 { font-size: 16px; color: #0dc; display: none; }
-  canvas {
-    border: 2px solid #333;
-    border-radius: 6px;
-    background: #000;
-    display: block;
-    width: 100%;
-    max-width: 600px;
-    height: auto;
-    touch-action: none;
-  }
-
-  /* On-screen D-pad — only shows on touch devices */
-  #dpad {
-    display: none;
-    grid-template-columns: repeat(3, 64px);
-    grid-template-rows: repeat(2, 64px);
-    gap: 8px;
-    margin-top: 8px;
-  }
-  #dpad button {
-    background: #222;
-    border: 2px solid #444;
-    border-radius: 12px;
-    color: #0dc;
-    font-size: 26px;
-    font-weight: bold;
-    cursor: pointer;
-    touch-action: none;
-  }
-  #dpad button:active {
-    background: #0dc;
-    color: #111;
-    transform: scale(0.94);
-  }
-  #dpad .up    { grid-column: 2; grid-row: 1; }
-  #dpad .left  { grid-column: 1; grid-row: 2; }
-  #dpad .down  { grid-column: 2; grid-row: 2; }
-  #dpad .right { grid-column: 3; grid-row: 2; }
-
-  #controls {
-    display: flex;
-    gap: 10px;
-    margin-top: 8px;
-  }
-  #controls button {
-    background: #222;
-    border: 2px solid #444;
-    border-radius: 10px;
-    color: #fff;
-    padding: 10px 18px;
-    font-size: 14px;
-    font-weight: bold;
-    cursor: pointer;
-  }
-  #controls button:active { background: #444; }
-
-  @media (pointer: coarse) {
-    #dpad { display: grid; }
-    h1 { display: block; }
-  }
+  body{margin:0;background:#0b0810;color:#fff;font-family:Georgia,serif;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px}
+  h1{font-style:italic;font-weight:400;font-size:22px;margin:4px}
+  canvas{width:min(94vw,56vh);aspect-ratio:4/5;background:#0b0810;border-radius:8px}
+  label,button{font:15px system-ui;background:#f4dcc0;color:#222;border:0;border-radius:99px;padding:10px 18px;cursor:pointer}
+  button:disabled{opacity:.4}
+  input{display:none}
+  nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  footer{font:13px system-ui;color:#f4dcc0;opacity:.8}
+  footer a{color:inherit;font-weight:600}
 </style>
 </head>
 <body>
-<h1>🐍 Snake Game</h1>
-
-<canvas id="game" width="600" height="400"></canvas>
-
-<div id="controls">
-  <button id="muteBtn">🔊 Sound</button>
-  <button id="restartBtn">🔄 Restart</button>
-</div>
-
-<div id="dpad">
-  <button class="up"    data-dir="up">▲</button>
-  <button class="left"  data-dir="left">◀</button>
-  <button class="down"  data-dir="down">▼</button>
-  <button class="right" data-dir="right">▶</button>
-</div>
-
+<h1>one love, every language</h1>
+<canvas id="c" width="1080" height="1350"></canvas>
+<nav>
+  <label>Choose photo<input id="file" type="file" accept="image/*"></label>
+  <button id="replay" disabled>Replay</button>
+  <button id="video" disabled>Save video</button>
+  <button id="png" disabled>Save image</button>
+</nav>
+<footer>Made By - <a href="https://www.instagram.com/iamghostuncle/" target="_blank" rel="noopener">@iamghostuncle</a></footer>
 <script>
-// ===================== CONFIG =====================
-const WIDTH = 600, HEIGHT = 400, CELL = 20;
+// 1. The words. Add your own, or her/his name.
+const PHRASES = ["I love you","Te amo","Je t'aime","Ich liebe dich","Ti amo","Я тебя люблю",
+"मैं तुमसे प्यार करता हूँ","আমি তোমায় ভালোবাসি","我爱你","愛してる","사랑해","أحبك","Seni seviyorum",
+"Σ' αγαπώ","Eu te amo","Ik hou van je","Jag älskar dig","Kocham cię","Aloha au iā ʻoe","Mahal kita",
+"Nakupenda","Anh yêu em","ฉันรักคุณ","אני אוהב אותך","நான் உன்னை காதலிக்கிறேன்",
+"Aku cinta kamu","Miluji tě","Szeretlek","Ngiyakuthanda","Es tevi mīlu"];
+const CREDIT = "Made By - @iamghostuncle";
 
-// ---- SPEED SETTINGS (edit these to taste) ----
-const START_FPS = 6;      // starting speed  (4 = very slow, 6 = slow, 8 = medium)
-const MAX_FPS   = 14;     // fastest it will ever get
-const SPEED_EVERY = 8;    // speed up every N points (higher = slower ramp)
-// ----------------------------------------------
+const W = 1080, H = 1350, SIZE = 11, LINE = 12, DURATION = 14000;
+const canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+const font = `bold ${SIZE}px system-ui, sans-serif`;
 
-let FPS = START_FPS;
+// 2. Lay out rows of phrases that fill the whole picture.
+ctx.font = font;
+const words = [];
+let n = 0;
+for (let y = LINE; y < H + LINE; y += LINE) {
+  let x = -((y * 7) % 90);
+  while (x < W) {
+    const text = PHRASES[(n * 7 + (n / PHRASES.length | 0)) % PHRASES.length];
+    const w = ctx.measureText(text).width;
+    words.push({text, x, y, w});
+    x += w + 4; n++;
+  }
+}
+// The zoom starts on the phrase nearest the middle.
+const first = words.reduce((a, b) =>
+  Math.hypot(b.x + b.w/2 - W/2, b.y - H/2) < Math.hypot(a.x + a.w/2 - W/2, a.y - H/2) ? b : a);
 
-const COLORS = {
-  bg: "#000", grid: "#282828",
-  snakeHead: "#00c800", snakeBody: "#009600",
-  food: "#c80000",
-  white: "#fff", red: "#c80000", dim: "#787878",
+const photo = document.createElement("canvas");
+photo.width = W; photo.height = H;
+let raf, recorder;
+
+// 3. Draw one frame: t = 0 (close up) to 1 (whole portrait).
+function draw(t) {
+  const e = t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+  const startZoom = W * .85 / first.w;
+  const z = Math.pow(startZoom, 1 - e);                     // smooth exponential zoom out
+  const k = (z - 1) / (startZoom - 1);                      // camera drifts back to centre
+  const cx = W/2 + (first.x + first.w/2 - W/2) * k;
+  const cy = H/2 + (first.y - SIZE/3 - H/2) * k;
+
+  ctx.globalCompositeOperation = "source-over";
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W/2, H/2); ctx.scale(z, z); ctx.translate(-cx, -cy);
+  ctx.font = font; ctx.fillStyle = "#fff";
+  const hw = W/2/z, hh = H/2/z;
+  for (const p of words)
+    if (p.x < cx + hw && p.x + p.w > cx - hw && p.y > cy - hh && p.y - LINE < cy + hh)
+      ctx.fillText(p.text, p.x, p.y);
+  // The trick: paint the photo ONLY where there is text.
+  ctx.globalCompositeOperation = "source-in";
+  ctx.drawImage(photo, 0, 0);
+  ctx.restore();
+  // Soft pink-white at the start, fading to the real photo colours.
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.fillStyle = `rgba(255,225,235,${Math.pow(1 - e, .6)})`;
+  ctx.fillRect(0, 0, W, H);
+  // Faint photo behind, so the face is clear; then the background.
+  ctx.globalCompositeOperation = "destination-over";
+  ctx.globalAlpha = .3 * Math.pow(e, 6);
+  ctx.drawImage(photo, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#0b0810";
+  ctx.fillRect(0, 0, W, H);
+  drawCredit();
+}
+
+// Credit in the bottom-right corner (included in saved image and video).
+function drawCredit() {
+  ctx.save();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.font = "600 28px system-ui, sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  const w = ctx.measureText(CREDIT).width;
+  ctx.fillStyle = "rgba(11,8,16,.7)";
+  ctx.fillRect(W - w - 56, H - 76, w + 32, 52);
+  ctx.fillStyle = "#f4dcc0";
+  ctx.fillText(CREDIT, W - 40, H - 50);
+  ctx.restore();
+}
+
+function play(done) {
+  cancelAnimationFrame(raf);
+  let start;
+  (function frame(now) {
+    start ??= now;
+    const t = now ? Math.min((now - start) / DURATION, 1) : 0;
+    draw(t);
+    if (t < 1) raf = requestAnimationFrame(frame);
+    else done && setTimeout(done, 1500);
+  })(performance.now());
+}
+
+// Tapping the credit on the portrait opens Instagram too.
+let shown = false;   // true once a photo is loaded and the credit is visible
+function onCredit(ev) {
+  const r = canvas.getBoundingClientRect();
+  const x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
+  return shown && x > W - 460 && y > H - 100;
+}
+canvas.onclick = ev => { if (onCredit(ev)) window.open("https://www.instagram.com/iamghostuncle/", "_blank", "noopener"); };
+canvas.onmousemove = ev => { canvas.style.cursor = onCredit(ev) ? "pointer" : "default"; };
+
+// 4. Load your photo (it stays on your device).
+file.onchange = () => {
+  const img = new Image();
+  img.onload = () => {
+    const s = Math.max(W / img.width, H / img.height);
+    const p = photo.getContext("2d");
+    p.filter = "brightness(1.15) contrast(1.2) saturate(1.1)";
+    p.fillStyle = "#000"; p.fillRect(0, 0, W, H);
+    p.drawImage(img, (W - img.width*s)/2, (H - img.height*s)/2, img.width*s, img.height*s);
+    URL.revokeObjectURL(img.src);
+    replay.disabled = png.disabled = false;
+    video.disabled = !(window.MediaRecorder && canvas.captureStream);
+    shown = true;
+    play();
+  };
+  img.src = URL.createObjectURL(file.files[0]);
 };
 
-const UP = {x:0,y:-1}, DOWN = {x:0,y:1}, LEFT = {x:-1,y:0}, RIGHT = {x:1,y:0};
-
-// ===================== SETUP =====================
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
-
-// ===================== AUDIO (Web Audio API) =====================
-let audioCtx = null;
-let muted = false;
-
-function initAudio() {
-  if (!audioCtx) {
-    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
-    catch (e) { audioCtx = null; }
-  }
-  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+function save(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
 }
-
-function playTone(freqStart, freqEnd, duration, volume = 0.35, waveType = "sine") {
-  if (muted || !audioCtx) return;
-  const sampleRate = audioCtx.sampleRate;
-  const n = Math.floor(sampleRate * duration);
-  const buffer = audioCtx.createBuffer(1, n, sampleRate);
-  const data = buffer.getChannelData(0);
-  let phase = 0;
-  for (let i = 0; i < n; i++) {
-    const progress = i / Math.max(1, n - 1);
-    const freq = freqStart + (freqEnd - freqStart) * progress;
-    phase += 2 * Math.PI * freq / sampleRate;
-    const env = Math.min(1, progress * 25 + 0.05) * Math.exp(-3.5 * progress);
-    const s = waveType === "square" ? (Math.sin(phase) >= 0 ? 1 : -1) : Math.sin(phase);
-    data[i] = s * env * volume;
-  }
-  const src = audioCtx.createBufferSource();
-  src.buffer = buffer;
-  src.connect(audioCtx.destination);
-  src.start();
-}
-
-const SOUNDS = {
-  eat:       () => playTone(660, 1320, 0.12, 0.35, "sine"),
-  speedup:   () => playTone(880, 1760, 0.08, 0.25, "sine"),
-  game_over: () => playTone(440, 110,  0.55, 0.40, "square"),
-  restart:   () => playTone(220, 880,  0.18, 0.30, "sine"),
+replay.onclick = () => play();
+png.onclick = () => { cancelAnimationFrame(raf); draw(1); canvas.toBlob(b => save(b, "love-portrait.png")); };
+video.onclick = () => {
+  const type = MediaRecorder.isTypeSupported("video/mp4") ? "video/mp4" : "video/webm";
+  const chunks = [];
+  recorder = new MediaRecorder(canvas.captureStream(30), {mimeType: type, videoBitsPerSecond: 8e6});
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.onstop = () => {
+    save(new Blob(chunks, {type}), "love-portrait." + type.split("/")[1]);
+    video.disabled = replay.disabled = png.disabled = false;
+    file.disabled = false;
+  };
+  video.disabled = replay.disabled = png.disabled = file.disabled = true;
+  draw(0); recorder.start();
+  play(() => recorder.stop());
 };
-function play(name) { if (!muted && SOUNDS[name]) SOUNDS[name](); }
-
-// ===================== GAME STATE =====================
-let snake, direction, nextDirection, food, score, gameOver;
-
-function reset() {
-  snake = [{x: Math.floor(WIDTH/2/CELL)*CELL, y: Math.floor(HEIGHT/2/CELL)*CELL}];
-  direction = RIGHT;
-  nextDirection = RIGHT;
-  food = spawnFood();
-  score = 0;
-  gameOver = false;
-  FPS = START_FPS;          // always restart at the slow speed
-}
-
-function spawnFood() {
-  while (true) {
-    const x = Math.floor(Math.random() * (WIDTH / CELL)) * CELL;
-    const y = Math.floor(Math.random() * (HEIGHT / CELL)) * CELL;
-    if (!snake.some(s => s.x === x && s.y === y)) return {x, y};
-  }
-}
-
-// ===================== DIRECTION HELPER =====================
-function setDirection(dir) {
-  if (gameOver) return;
-  if (dir === UP    && direction !== DOWN)  nextDirection = UP;
-  if (dir === DOWN  && direction !== UP)    nextDirection = DOWN;
-  if (dir === LEFT  && direction !== RIGHT) nextDirection = LEFT;
-  if (dir === RIGHT && direction !== LEFT)  nextDirection = RIGHT;
-}
-
-// ===================== KEYBOARD =====================
-window.addEventListener("keydown", (e) => {
-  initAudio();
-  const key = e.key.toLowerCase();
-  if (key === "m") { toggleMute(); return; }
-  if (["arrowup","arrowdown","arrowleft","arrowright"," "].includes(key)) e.preventDefault();
-  if (gameOver) { if (key === "r") { play("restart"); reset(); } return; }
-  if      (key === "arrowup"    || key === "w") setDirection(UP);
-  else if (key === "arrowdown"  || key === "s") setDirection(DOWN);
-  else if (key === "arrowleft"  || key === "a") setDirection(LEFT);
-  else if (key === "arrowright" || key === "d") setDirection(RIGHT);
-});
-
-// ===================== SWIPE (touch) =====================
-let touchStartX = 0, touchStartY = 0, touchActive = false;
-const SWIPE_THRESHOLD = 24;
-
-canvas.addEventListener("touchstart", (e) => {
-  initAudio();
-  const t = e.changedTouches[0];
-  touchStartX = t.clientX;
-  touchStartY = t.clientY;
-  touchActive = true;
-  if (gameOver) { play("restart"); reset(); }
-}, { passive: true });
-
-canvas.addEventListener("touchmove", (e) => {
-  if (!touchActive) return;
-  e.preventDefault();
-  const t = e.changedTouches[0];
-  const dx = t.clientX - touchStartX;
-  const dy = t.clientY - touchStartY;
-  if (Math.abs(dx) < SWIPE_THRESHOLD && Math.abs(dy) < SWIPE_THRESHOLD) return;
-
-  if (Math.abs(dx) > Math.abs(dy)) {
-    setDirection(dx > 0 ? RIGHT : LEFT);
-  } else {
-    setDirection(dy > 0 ? DOWN : UP);
-  }
-  touchStartX = t.clientX;
-  touchStartY = t.clientY;
-}, { passive: false });
-
-canvas.addEventListener("touchend", () => { touchActive = false; }, { passive: true });
-
-// ===================== D-PAD BUTTONS =====================
-document.querySelectorAll("#dpad button").forEach(btn => {
-  const dir = { up: UP, down: DOWN, left: LEFT, right: RIGHT }[btn.dataset.dir];
-  const fire = (e) => { e.preventDefault(); initAudio(); setDirection(dir); };
-  btn.addEventListener("touchstart", fire, { passive: false });
-  btn.addEventListener("mousedown", fire);
-});
-
-// ===================== CONTROL BUTTONS =====================
-const muteBtn = document.getElementById("muteBtn");
-const restartBtn = document.getElementById("restartBtn");
-
-function toggleMute() {
-  muted = !muted;
-  muteBtn.textContent = muted ? "🔇 Muted" : "🔊 Sound";
-}
-
-muteBtn.addEventListener("click", () => { initAudio(); toggleMute(); });
-restartBtn.addEventListener("click", () => { initAudio(); play("restart"); reset(); });
-
-canvas.addEventListener("contextmenu", e => e.preventDefault());
-
-// ===================== UPDATE =====================
-function update() {
-  if (gameOver) return;
-
-  direction = nextDirection;
-  const head = snake[0];
-  const newHead = {x: head.x + direction.x * CELL, y: head.y + direction.y * CELL};
-
-  // Wall collision
-  if (newHead.x < 0 || newHead.x >= WIDTH || newHead.y < 0 || newHead.y >= HEIGHT) {
-    gameOver = true;
-    play("game_over");
-    return;
-  }
-  // Self collision
-  if (snake.some(s => s.x === newHead.x && s.y === newHead.y)) {
-    gameOver = true;
-    play("game_over");
-    return;
-  }
-
-  snake.unshift(newHead);
-
-  if (newHead.x === food.x && newHead.y === food.y) {
-    score++;
-    food = spawnFood();
-    play("eat");
-
-    // Gentle speed ramp — only after SPEED_EVERY points
-    const newFPS = Math.min(MAX_FPS, START_FPS + Math.floor(score / SPEED_EVERY));
-    if (newFPS !== FPS) {
-      FPS = newFPS;
-      play("speedup");
-    }
-  } else {
-    snake.pop();
-  }
-}
-
-// ===================== DRAW =====================
-function draw() {
-  ctx.fillStyle = COLORS.bg;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-  // Grid
-  ctx.strokeStyle = COLORS.grid;
-  ctx.lineWidth = 1;
-  for (let x = 0; x <= WIDTH; x += CELL) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, HEIGHT); ctx.stroke();
-  }
-  for (let y = 0; y <= HEIGHT; y += CELL) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WIDTH, y); ctx.stroke();
-  }
-
-  // Snake
-  snake.forEach((seg, i) => {
-    ctx.fillStyle = i === 0 ? COLORS.snakeHead : COLORS.snakeBody;
-    ctx.fillRect(seg.x, seg.y, CELL, CELL);
-    ctx.strokeStyle = "#000";
-    ctx.strokeRect(seg.x + 0.5, seg.y + 0.5, CELL - 1, CELL - 1);
-  });
-
-  // Food
-  ctx.fillStyle = COLORS.food;
-  ctx.fillRect(food.x, food.y, CELL, CELL);
-  ctx.strokeStyle = "#000";
-  ctx.strokeRect(food.x + 0.5, food.y + 0.5, CELL - 1, CELL - 1);
-
-  // Score bar
-  ctx.font = "bold 22px Arial";
-  ctx.fillStyle = COLORS.white;
-  ctx.fillText(`Score: ${score}`, 10, 28);
-
-  // Mute indicator (bottom-left)
-  ctx.font = "bold 14px Arial";
-  if (muted) { ctx.fillStyle = COLORS.red; ctx.fillText("MUTED  (M)", 10, HEIGHT - 10); }
-  else       { ctx.fillStyle = COLORS.dim; ctx.fillText("M: mute",    10, HEIGHT - 10); }
-
-  // Game over overlay
-  if (gameOver) {
-    ctx.fillStyle = "rgba(0,0,0,0.63)";
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    ctx.textAlign = "center";
-
-    ctx.font = "bold 48px Arial";
-    ctx.fillStyle = COLORS.red;
-    ctx.fillText("GAME OVER", WIDTH/2, HEIGHT/2 - 30);
-
-    ctx.font = "bold 22px Arial";
-    ctx.fillStyle = COLORS.white;
-    ctx.fillText(`Score: ${score}`, WIDTH/2, HEIGHT/2 + 10);
-
-    ctx.font = "bold 18px Arial";
-    ctx.fillText("Tap screen or press R to restart", WIDTH/2, HEIGHT/2 + 50);
-    ctx.textAlign = "left";
-  }
-}
-
-// ===================== LOOP =====================
-// Fixed-step loop with a dt cap so lag spikes can never make the snake surge.
-let lastTime = 0, accumulator = 0;
-
-function loop(timestamp) {
-  let dt = timestamp - lastTime;
-  lastTime = timestamp;
-
-  // Cap catch-up time — prevents burst movement after a lag/audio hitch
-  if (dt > 100) dt = 100;
-  if (dt < 0)   dt = 0;
-
-  const stepTime = 1000 / FPS;
-  accumulator += dt;
-
-  while (accumulator >= stepTime) {
-    update();
-    accumulator -= stepTime;
-  }
-
-  draw();
-  requestAnimationFrame(loop);
-}
-
-// ===================== START =====================
-reset();
-requestAnimationFrame((t) => {
-  lastTime = t;
-  accumulator = 0;
-  requestAnimationFrame(loop);
-});
 </script>
 </body>
 </html>
